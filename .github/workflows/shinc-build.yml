@@ -91,12 +91,8 @@ jobs:
       with:
         version: ${{ env.LLVM_VERSION }}
     - name: Install flutter
-      id: flutter
-      uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
-      with:
-        channel: stable
-        flutter-version: ${{ matrix.job.arch == 'aarch64' && env.FLUTTER_WINDOWS_ARM_VERSION || env.FLUTTER_VERSION }}
-        architecture: x64
+      shell: pwsh
+      run: "try {\n  git clone --depth 1 -b $env:FLUTTER_VERSION https://github.com/flutter/flutter.git C:\\flutter\n  if ($LASTEXITCODE -ne 0) { throw \"flutter clone failed: $LASTEXITCODE\" }\n  'C:\\flutter\\bin' | Out-File -Append -Encoding utf8 $env:GITHUB_PATH\n  & C:\\flutter\\bin\\flutter.bat config --no-analytics\n  & C:\\flutter\\bin\\flutter.bat --version\n  if ($LASTEXITCODE -ne 0) { throw \"flutter --version failed: $LASTEXITCODE\" }\n} catch {\n  $m = ($_ | Out-String) -replace \"`r?`n\", ' | '\n  Write-Output \"::error::$m\"\n  throw\n}\n"
     - name: Replace engine with rustdesk custom flutter engine
       if: ${{ matrix.job.arch == 'x86_64' }}
       run: "try {\n  flutter doctor -v\n  Write-Output \"::warning::flutter doctor exit $LASTEXITCODE\"\n  flutter precache --windows\n  if ($LASTEXITCODE -ne 0) { throw \"flutter precache failed: $LASTEXITCODE\" }\n  Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip\n  # The `main` release is re-uploaded in place: a new engine needs its hash here.\n  if ((Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'windows-x64-release.zip: SHA-256 mismatch' }\n  Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release\n  $flutterRoot = Split-Path (Split-Path (Get-Command flutter).Source)\n  $engineDest = Join-Path $flutterRoot 'bin\\cache\\artifacts\\engine\\windows-x64-release'\n  Write-Output \"flutter root: $flutterRoot\"\n  New-Item -ItemType Directory -Force -Path $engineDest | Out-Null\n  Move-Item\
