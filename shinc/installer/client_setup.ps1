@@ -136,12 +136,12 @@ if ($Mode -eq 'viewer') {
   Copy-Item $cfgFile (Join-Path $Home2 '원격설정.txt') -Force
   $desk = [Environment]::GetFolderPath('CommonDesktopDirectory')
   $ws = New-Object -ComObject WScript.Shell
-  $lnk = $ws.CreateShortcut((Join-Path $desk '신화원격 접속.lnk'))
+  $lnk = $ws.CreateShortcut((Join-Path $desk 'SHINC 원격접속.lnk'))
   $lnk.TargetPath = (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe')
   $lnk.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "C:\ShinhwaRemote\connect.ps1"'
   $lnk.IconLocation = "$Exe,0"
   $lnk.Save()
-  Ok '바탕화면에 [신화원격 접속] 아이콘'
+  Ok '바탕화면에 [SHINC 원격접속] 아이콘'
 }
 
 Write-Host ''
