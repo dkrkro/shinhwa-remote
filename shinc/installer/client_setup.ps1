@@ -62,6 +62,20 @@ $label = if ($Mode -eq 'pos') { '포스 설치 (무인 접속)' } else { '직원
 Write-Host "신화아이엔씨 원격지원 - $label" -ForegroundColor White
 $store = ''
 
+Title '0. 예전 RustDesk 정리'
+$old = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'RustDesk' })
+if ($old.Count -eq 0) { Ok '없음' }
+foreach ($o in $old) {
+  if ($o.PSChildName -match '^\{[0-9A-Fa-f-]+\}$') {
+    $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/x', $o.PSChildName, '/qn', '/norestart') -PassThru
+    [void]$p.WaitForExit(180000)
+  } else {
+    $rd = Join-Path $PF64 'RustDesk\rustdesk.exe'
+    if (Test-Path $rd) { $p = Start-Process -FilePath $rd -ArgumentList '--uninstall' -PassThru; [void]$p.WaitForExit(120000) }
+  }
+  Ok '예전 RustDesk 삭제'
+}
+
 Title '1. 원격 프로그램 설치'
 if (Test-Path $Exe) {
   Ok '이미 설치되어 있음 → 설정만 바꿉니다'
@@ -136,11 +150,15 @@ if ($Mode -eq 'viewer') {
   Copy-Item $cfgFile (Join-Path $Home2 '원격설정.txt') -Force
   $desk = [Environment]::GetFolderPath('CommonDesktopDirectory')
   $ws = New-Object -ComObject WScript.Shell
-  $lnk = $ws.CreateShortcut((Join-Path $desk 'SHINC 원격접속.lnk'))
+  $tmpLnk = Join-Path $desk 'SHINC-Remote-connect.lnk'
+  $finalLnk = Join-Path $desk 'SHINC 원격접속.lnk'
+  $lnk = $ws.CreateShortcut($tmpLnk)
   $lnk.TargetPath = (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe')
   $lnk.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "C:\ShinhwaRemote\connect.ps1"'
   $lnk.IconLocation = "$Exe,0"
   $lnk.Save()
+  Remove-Item -LiteralPath $finalLnk -Force -ErrorAction SilentlyContinue
+  Rename-Item -LiteralPath $tmpLnk -NewName (Split-Path $finalLnk -Leaf)
   Ok '바탕화면에 [SHINC 원격접속] 아이콘'
 }
 

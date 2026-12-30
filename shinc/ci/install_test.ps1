@@ -8,8 +8,8 @@ $pw = -join ((65..90) + (97..122) + (48..57) | Get-Random -Count 12 | ForEach-Ob
 $cfg = "SERVER=121.163.207.28`r`nKEY=bGY+kk0p3R1dz33YGpUpIWdbOBP53a+BQDQavzaxCPI=`r`nPASSWORD=$pw`r`n"
 [IO.File]::WriteAllText("$PWD\t\shinc.cfg", $cfg, (New-Object System.Text.UTF8Encoding($true)))
 
-$report = New-Object System.Collections.Generic.List[string]
-function R($k, $v) { $script:report.Add("$k = $v"); Write-Host "$k = $v" }
+$global:rep = @()
+function R($k, $v) { $global:rep += "$k = $v"; Write-Host "$k = $v" }
 $exe = 'C:\Program Files\SHINC-Remote\SHINC-Remote.exe'
 function Cli([string[]]$a) {
   $o = [IO.Path]::GetTempFileName()
@@ -20,6 +20,11 @@ function Cli([string[]]$a) {
   if ($v) { return $v.Trim() } else { return '' }
 }
 
+if ($env:PREINSTALL_RUSTDESK -eq '1') {
+  Invoke-WebRequest -Uri https://github.com/rustdesk/rustdesk/releases/download/1.5.5/rustdesk-1.5.5-x86_64.msi -OutFile rd.msi
+  $p = Start-Process msiexec.exe -ArgumentList @('/i', "$PWD\rd.msi", '/qn', '/norestart') -PassThru; [void]$p.WaitForExit(300000)
+  R 'pre_rustdesk_service' $(if (Get-Service -Name 'RustDesk' -ErrorAction SilentlyContinue) { 'present' } else { 'missing' })
+}
 $sw = [Diagnostics.Stopwatch]::StartNew()
 & powershell -NoProfile -ExecutionPolicy Bypass -File .\t\client_setup.ps1 -Mode pos -ConfigFile .\t\shinc.cfg *>&1 | Tee-Object -FilePath pos_output.txt
 R 'pos_exit' $LASTEXITCODE
@@ -39,10 +44,11 @@ if (Test-Path $exe) {
 & powershell -NoProfile -ExecutionPolicy Bypass -File .\t\client_setup.ps1 -Mode viewer -ConfigFile .\t\shinc.cfg *>&1 | Tee-Object -FilePath viewer_output.txt
 R 'viewer_exit' $LASTEXITCODE
 R 'desktop_lnk' ((Get-ChildItem ([Environment]::GetFolderPath('CommonDesktopDirectory')) -Filter '*.lnk' | ForEach-Object { $_.Name }) -join ', ')
+R 'rustdesk_service_after' $(if (Get-Service -Name 'RustDesk' -ErrorAction SilentlyContinue) { 'present' } else { 'removed' })
 R 'url_protocol' (Test-Path 'Registry::HKEY_CLASSES_ROOT\shinc-remote')
 R 'program_files' ((Get-ChildItem 'C:\Program Files' -Directory | Where-Object { $_.Name -match 'SHINC|RustDesk' } | ForEach-Object { $_.Name }) -join ', ')
 
-$report | Set-Content -Path test_report.txt -Encoding UTF8
+$global:rep | Set-Content -Path test_report.txt -Encoding UTF8
 '----- pos output -----' | Out-File -Append -FilePath test_report.txt -Encoding UTF8
 Get-Content pos_output.txt | Out-File -Append -FilePath test_report.txt -Encoding UTF8
 '----- viewer output -----' | Out-File -Append -FilePath test_report.txt -Encoding UTF8
